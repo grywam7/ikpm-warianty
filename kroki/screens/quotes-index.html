@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <link rel="icon" href="data:,">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Wyceny — IKPM</title>
+  <link rel="stylesheet" href="../assets/bootstrap/bootstrap.min.css">
+  <link rel="stylesheet" href="../assets/bootstrap-icons/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="../assets/ikpm-ui.css">
+  <link rel="stylesheet" href="../assets/app.css">
+</head>
+<body data-section="quotes">
+  <main id="main"><div id="app" class="ikpm-content" x-data="page" x-cloak>
+    <div class="ikpm-page-head">
+      <div class="ikpm-page-heading"><h1 class="ikpm-page-title">Wyceny</h1></div>
+      <div class="ikpm-page-actions only-phone"><a class="btn btn-primary btn-lg" :href="link('screens/quotes-new.html')"><i class="bi bi-plus-lg" aria-hidden="true"></i>Nowa wycena</a></div>
+    </div>
+    <div class="room-chips" role="group" aria-label="Pokaż wyceny">
+      <template x-for="f in filters" :key="f.key"><button type="button" class="btn" :class="filter === f.key ? 'btn-secondary' : 'btn-outline-secondary'" :aria-pressed="filter === f.key ? 'true' : 'false'" @click="filter = f.key"><span x-text="f.label"></span><span class="fw-normal" x-text="count(f.key)"></span></button></template>
+    </div>
+    <ul class="ikpm-list work with-more" x-show="shown.length">
+      <template x-for="q in shown" :key="q.id">
+        <li class="work-row">
+          <div class="work-who"><a class="ikpm-row-title" :href="link('screens/quote-show.html?id=' + q.id)" x-text="(q.client?.name || 'Bez klienta') + ' #' + q.id"></a><span class="ikpm-row-meta" x-text="q.site_address || ''"></span></div>
+          <div class="work-state"><span x-html="badge('quote', q.status)"></span><span class="ikpm-row-meta" x-show="q.sent_at" x-text="'Wysłana ' + dateText(q.sent_at)"></span></div>
+          <div class="work-end"><strong x-text="pln(net(q))"></strong><span class="ikpm-row-meta">netto</span></div>
+          <div class="work-cta row-actions">
+            <a class="btn" :class="cta(q).strong ? 'btn-outline-primary' : 'btn-outline-secondary'" :href="cta(q).href" :aria-label="cta(q).label + ': wycena #' + q.id" x-text="cta(q).label"></a>
+            <div class="dropdown"><button type="button" class="btn btn-outline-secondary ikpm-btn-icon" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" :aria-label="'Więcej: wycena #' + q.id"><i class="bi bi-three-dots" aria-hidden="true"></i></button>
+              <ul class="dropdown-menu dropdown-menu-end">
+                <li><a class="dropdown-item" :href="link('screens/quote-show.html?id=' + q.id)"><i class="bi bi-eye" aria-hidden="true"></i>Podgląd</a></li>
+                <li><button type="button" class="dropdown-item" @click="copy(q)"><i class="bi bi-copy" aria-hidden="true"></i>Kopiuj</button></li>
+                <template x-if="q.status === 'draft'"><li><button type="button" class="dropdown-item text-danger" @click="askDelete(q)"><i class="bi bi-trash" aria-hidden="true"></i>Usuń</button></li></template></ul></div>
+          </div>
+        </li>
+      </template>
+    </ul>
+    <div class="ikpm-empty" x-show="!shown.length"><i class="bi bi-file-earmark-text" aria-hidden="true"></i><p class="ikpm-empty-title" x-text="list.length ? 'Nie ma takich wycen' : 'Nie ma jeszcze wycen'"></p><a class="btn btn-primary" :href="link('screens/quotes-new.html')">Nowa wycena</a></div>
+  </div></main>
+  <script type="module">
+    import { start, quotes, totals, nextStep, builderLink, realizationOf, copyQuote, saveQuote, link, go } from '../assets/app.js';
+    // Najpierw wyceny, które czekają na ruch firmy; w grupie najnowsze.
+    const RANK = { changes_requested: 0, accepted: 1, draft: 2, sent: 3, rejected: 5 };
+    const _rank = (q) => (q.status === 'accepted' && realizationOf(q) ? 4 : RANK[q.status]);
+    const sorted = () => quotes().sort((a, b) => _rank(a) - _rank(b) || b.id - a.id);
+    start(() => ({
+      list: sorted(), filter: 'all',
+      filters: [{ key: 'all', label: 'Wszystkie' }, { key: 'changes_requested', label: 'Uwagi klienta' }, { key: 'draft', label: 'Szkice' },
+        { key: 'sent', label: 'Wysłane' }, { key: 'accepted', label: 'Przyjęte' }, { key: 'rejected', label: 'Odrzucone' }],
+      get shown() { return this.list.filter((q) => this.filter === 'all' || q.status === this.filter); },
+      count(key) { return this.list.filter((q) => key === 'all' || q.status === key).length; },
+      cta(q) {
+        const _show = link(`screens/quote-show.html?id=${q.id}`); const _real = realizationOf(q);
+        if (q.status === 'draft') return { label: nextStep(q).label, href: builderLink(q, nextStep(q).step), strong: true };
+        if (q.status === 'changes_requested') return { label: 'Popraw wycenę', href: `${_show}&akcja=popraw`, strong: true };
+        if (q.status === 'accepted') return _real ? { label: 'Zobacz realizację', href: link(`screens/realization-show.html?id=${_real.id}`) } : { label: 'Utwórz realizację', href: `${_show}&akcja=utworz`, strong: true };
+        return { label: 'Zobacz ofertę', href: _show };
+      },
+      net: (q) => totals(q).net,
+      copy(q) { const _c = copyQuote(q); go(`screens/builder.html?id=${_c.id}&krok=sprawdz`, `Utworzono kopię wyceny #${q.id}. Ceny są z aktualnego cennika — dobierz wykonawców i uzupełnij termin oferty.`); },
+      askDelete(q) {
+        this.$store.confirm.ask({ title: `Usunąć wycenę #${q.id}?`, lines: ['Szkic zniknie razem z pokojami i pracami. Tego nie da się cofnąć.'], ok: 'Usuń', variant: 'danger',
+          run: () => { q.deleted = true; saveQuote(q); this.list = sorted(); this.$store.toast.show('Wycena usunięta.'); } });
+      },
+    }));
+  </script>
+</body>
+</html>

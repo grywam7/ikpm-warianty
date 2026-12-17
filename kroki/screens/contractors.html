@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <link rel="icon" href="data:,">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Wykonawcy — IKPM</title>
+  <link rel="stylesheet" href="../assets/bootstrap/bootstrap.min.css">
+  <link rel="stylesheet" href="../assets/bootstrap-icons/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="../assets/ikpm-ui.css">
+  <link rel="stylesheet" href="../assets/app.css">
+</head>
+<body data-section="data">
+  <main id="main"><div id="app" class="ikpm-content" x-data="page" x-cloak>
+    <nav class="ikpm-topnav data-nav" aria-label="Cennik"><template x-for="n in DATA_NAV" :key="n.key"><a class="ikpm-nav-link" :href="link(n.href)" :aria-current="n.key === 'contractors' ? 'page' : null"><i class="bi" :class="'bi-' + n.icon" aria-hidden="true"></i><span x-text="n.label"></span></a></template></nav>
+    <div class="ikpm-page-head">
+      <div class="ikpm-page-heading"><h1 class="ikpm-page-title">Wykonawcy</h1></div>
+      <div class="ikpm-page-actions"><button type="button" class="btn btn-primary btn-lg" @click="formOpen = !formOpen; if (formOpen) $nextTick(() => document.getElementById('w-name').focus())" :aria-expanded="formOpen" aria-controls="new-crew"><i class="bi bi-plus-lg" aria-hidden="true"></i>Dodaj wykonawcę</button></div>
+    </div>
+    <div class="box mb-3" id="new-crew" x-show="formOpen">
+      <div class="ikpm-grid" style="--ikpm-grid-min: 14rem; align-items: start">
+        <div><label class="form-label" for="w-name">Nazwa firmy albo imię i nazwisko</label><input class="form-control" id="w-name" placeholder="np. Jan Kowalski" maxlength="100"></div>
+        <div><label class="form-label" for="w-email">Email</label><input class="form-control" id="w-email" type="email"></div>
+        <div><label class="form-label" for="w-phone">Telefon</label><input class="form-control" id="w-phone" type="tel" placeholder="+48 123 456 789"></div>
+        <div><label class="form-label" for="w-parallel">Prace naraz</label><input class="form-control ikpm-num" id="w-parallel" type="number" inputmode="decimal" min="1" max="20" step="1" value="1" aria-describedby="w-parallel-hint">
+          <span class="form-text" id="w-parallel-hint">ile prac ekipa prowadzi naraz, każdą w tempie z cennika</span></div>
+        <div class="ikpm-span-all"><label class="form-label" for="w-notes">Notatki</label><textarea class="form-control" id="w-notes" placeholder="Opcjonalne notatki..."></textarea></div>
+        <div class="ikpm-span-all d-flex gap-2"><button type="button" class="btn btn-primary" @click="add()">Dodaj wykonawcę</button><button type="button" class="btn btn-outline-secondary" @click="formOpen = false">Anuluj</button></div>
+      </div>
+    </div>
+    <template x-for="c in active" :key="c.name">
+      <details class="box" :open="openName === c.name" @toggle="if ($event.target === $el && $el.open && openName !== c.name) { openName = c.name; jobFilter = ''; editJob = null; }">
+        <summary><span class="flex-grow-1" x-text="c.name"></span><span class="ikpm-meta fw-normal" x-text="jobsText(c.jobs.length) + ' w cenniku'"></span></summary>
+        <details class="sub" :open="!c.jobs.length">
+          <summary>Dane wykonawcy</summary>
+          <form class="ikpm-grid" style="--ikpm-grid-min: 13rem; align-items: start" @submit.prevent="saveHead(c)" novalidate>
+            <div><label class="form-label" :for="'nm-' + slug(c)">Nazwa</label><input class="form-control" :id="'nm-' + slug(c)" :value="c.name" maxlength="100"></div>
+            <div><label class="form-label" :for="'em-' + slug(c)">Email</label><input class="form-control" :id="'em-' + slug(c)" type="email" :value="c.email ?? ''"></div>
+            <div><label class="form-label" :for="'ph-' + slug(c)">Telefon</label><input class="form-control" :id="'ph-' + slug(c)" type="tel" placeholder="+48 123 456 789" :value="c.phone ?? ''"></div>
+            <div><label class="form-label" :for="'par-' + slug(c)">Prace naraz</label><input class="form-control ikpm-num" :id="'par-' + slug(c)" type="number" inputmode="numeric" min="1" max="20" step="1" :value="c.max_parallel_jobs" :aria-describedby="'parh-' + slug(c)">
+              <span class="form-text" :id="'parh-' + slug(c)">ile prac ekipa prowadzi jednocześnie</span></div>
+            <div class="ikpm-span-all"><label class="form-label" :for="'cn-' + slug(c)">Notatki</label><textarea class="form-control" rows="2" :id="'cn-' + slug(c)" x-init="$el.value = c.notes ?? ''"></textarea></div>
+            <div class="ikpm-span-all d-flex flex-wrap gap-2"><button type="submit" class="btn btn-primary">Zapisz dane</button>
+              <button type="button" class="btn btn-outline-secondary ms-auto" @click="askArchive(c)"><i class="bi bi-archive" aria-hidden="true"></i>Archiwizuj</button></div>
+          </form>
+        </details>
+        <details class="sub">
+          <summary>Zmień wszystkie ceny wykonawcy o %</summary>
+          <div class="form-row"><div class="field-sm"><label class="form-label" :for="'cp-' + slug(c)">Zmiana w %</label><input class="form-control ikpm-num" :id="'cp-' + slug(c)" type="number" inputmode="decimal" step="0.1" min="-90" max="200"></div>
+            <button type="button" class="btn btn-outline-primary" @click="preview(c)">Podgląd</button></div>
+        </details>
+        <h3 class="ikpm-section-title" x-text="'Cennik wykonawcy (' + c.jobs.length + ')'"></h3>
+        <div class="form-row mb-3">
+          <div class="field" x-show="c.jobs.length > 8"><label class="form-label" :for="'jf-' + slug(c)">Szukaj pracy</label><input class="form-control" :id="'jf-' + slug(c)" type="search" autocomplete="off" x-model="jobFilter"></div>
+          <div class="field"><label class="form-label" :for="'aj-' + slug(c)">Dodaj pracę</label>
+            <select class="form-select" :id="'aj-' + slug(c)" @change="addCrewJob(c)"><option value="">Wybierz pracę</option>
+              <template x-for="st in stagesFor(c)" :key="st.id"><optgroup :label="st.name"><template x-for="jb in st.jobs" :key="jb.id"><option :value="jb.id" x-text="jb.name + ' (' + jb.unit + ')'"></option></template></optgroup></template></select></div>
+        </div>
+        <ul class="ikpm-list">
+          <template x-for="j in shownJobs(c)" :key="j.job_id">
+            <li>
+              <div class="ikpm-row">
+                <span class="ikpm-row-main"><span class="ikpm-row-title fw-normal" x-text="j.job"></span><span class="ikpm-row-meta" x-text="crewMeta(j)"></span></span>
+                <strong class="text-nowrap" x-text="j.price ? `${pln(j.price)}/${j.unit}` : 'cena średnia'"></strong>
+                <span class="row-actions"><button type="button" class="btn btn-outline-primary" :aria-expanded="editJob === j.job_id" :aria-label="'Zmień: ' + j.job" @click="editJob = editJob === j.job_id ? null : j.job_id">Zmień</button></span>
+              </div>
+              <template x-if="editJob === j.job_id"><form class="crew-row" @submit.prevent="saveCrewJob(c, j)" novalidate>
+                <div><label class="form-label" :for="'jp-' + j.job_id + slug(c)" x-text="`Cena (zł/${j.unit})`"></label><input class="form-control ikpm-num" :id="'jp-' + j.job_id + slug(c)" type="number" inputmode="decimal" step="0.01" min="0.01" max="1000000" placeholder="średnia" :value="j.price ?? ''"></div>
+                <div><label class="form-label" :for="'jmin-' + j.job_id + slug(c)" x-text="`Najszybciej (h/${j.unit})`"></label><input class="form-control ikpm-num" :id="'jmin-' + j.job_id + slug(c)" type="number" inputmode="decimal" step="0.01" min="0" max="1000000" :value="j.speed_min ?? ''"></div>
+                <div><label class="form-label" :for="'jmax-' + j.job_id + slug(c)" x-text="`Najwolniej (h/${j.unit})`"></label><input class="form-control ikpm-num" :id="'jmax-' + j.job_id + slug(c)" type="number" inputmode="decimal" step="0.01" min="0" max="1000000" :value="j.speed_max ?? ''"></div>
+                <div><label class="form-label" :for="'jq-' + j.job_id + slug(c)">Jakość</label>
+                  <select class="form-select" :id="'jq-' + j.job_id + slug(c)"><option value="">brak oceny</option>
+                    <template x-for="[k, v] in Object.entries(kit.labels.quality)" :key="k"><option :value="k" :selected="String(j.quality) === k" x-text="v"></option></template></select></div>
+                <div class="ikpm-span-all d-flex flex-wrap gap-2"><button type="submit" class="btn btn-primary" :aria-label="'Zapisz: ' + j.job">Zapisz</button><button type="button" class="btn btn-outline-secondary" @click="editJob = null">Anuluj</button>
+                  <button type="button" class="btn btn-outline-danger ms-auto" :aria-label="'Usuń z cennika: ' + j.job" @click="askRemoveJob(c, j)"><i class="bi bi-trash" aria-hidden="true"></i>Usuń z cennika</button></div>
+              </form></template>
+            </li>
+          </template>
+          <li class="ikpm-row" x-show="!shownJobs(c).length" x-text="c.jobs.length ? 'Nie ma takiej pracy w cenniku tego wykonawcy.' : 'Brak prac w cenniku tego wykonawcy.'"></li>
+        </ul>
+      </details>
+    </template>
+    <div class="ikpm-empty" x-show="!active.length"><i class="bi bi-person-badge" aria-hidden="true"></i><p class="ikpm-empty-title">Brak aktywnych wykonawców.</p><p>Dodaj wykonawcę powyżej.</p></div>
+    <details class="box mt-4">
+      <summary><span>Archiwum</span><span class="ikpm-meta fw-normal" x-text="'(' + archived.length + ')'"></span></summary>
+      <p class="ikpm-meta">Wykonawcy z archiwum nie biorą udziału w doborze i nie ma ich w cenniku prac. Zostają przy pracach wycen i realizacji.</p>
+      <ul class="ikpm-list">
+        <template x-for="c in archived" :key="c.name">
+          <li><div class="ikpm-row">
+            <span class="ikpm-row-main"><span class="ikpm-row-title" x-text="c.name"></span><span class="ikpm-row-meta" x-text="[[c.email, c.phone].filter(Boolean).join(' · '), c.archived_on ? 'w archiwum od ' + dateText(c.archived_on) : 'w archiwum'].filter(Boolean).join(' · ')"></span></span>
+            <span class="row-actions"><button type="button" class="btn btn-outline-primary" @click="restore(c)">Przywróć</button>
+              <button type="button" class="btn btn-outline-danger ikpm-btn-icon" :aria-label="'Usuń wykonawcę: ' + c.name" @click="askDelete(c)"><i class="bi bi-trash" aria-hidden="true"></i></button></span>
+          </div></li>
+        </template>
+      </ul>
+    </details>
+  </div></main>
+  <script type="module">
+    import { start, pln, measure, contractors, saveContractor, updateCatalogueJob, catalogue, jobsInUseByCrew, DATA_NAV, link, kit, todayISO, fieldNumber } from '../assets/app.js';
+    start(() => ({
+      DATA_NAV, kit, formOpen: false, openName: null, jobFilter: '', editJob: null, all: contractors(),
+      get active() { return this.all.filter((c) => !c.archived); },
+      get archived() { return this.all.filter((c) => c.archived); },
+      shownJobs(c) { const _f = this.openName === c.name ? this.jobFilter.trim().toLowerCase() : ''; return c.jobs.filter((j) => !_f || j.job.toLowerCase().includes(_f)); },
+      crewMeta(j) {
+        const _t = [j.speed_min, j.speed_max].filter((x) => Number(x)).map(measure);
+        return [_t.length ? `Tempo ${[...new Set(_t)].join('–')} h/${j.unit}` : 'Tempo nieznane', j.quality ? `jakość ${j.quality}/10` : 'bez oceny jakości'].join(', ');
+      },
+      slug: (c) => c.name.replace(/[^\p{L}\d]+/gu, '-'),
+      reload() { this.all = contractors(); },
+      val(id) { return document.getElementById(id)?.value ?? ''; },
+      add() {
+        const _n = this.val('w-name').trim();
+        if (!_n) { this.$store.alert.msg = 'Nazwa nie może być pusta'; return; }
+        if (this.all.some((c) => c.name === _n)) { this.$store.alert.msg = 'Nazwa jest już zajęta'; return; }
+        saveContractor(null, { name: _n, email: this.val('w-email') || null, phone: this.val('w-phone') || null, notes: this.val('w-notes') || null, max_parallel_jobs: Number(this.val('w-parallel')) || 1 });
+        this.reload(); this.formOpen = false; this.openName = _n;
+        this.$store.toast.show(`Wykonawca '${_n}' został dodany.`);
+      },
+      saveHead(c) {
+        const _s = this.slug(c); const _n = this.val('nm-' + _s).trim();
+        if (!_n) { this.$store.alert.msg = 'Nazwa nie może być pusta'; return; }
+        if (this.all.some((x) => x.name === _n && x.name !== c.name)) { this.$store.alert.msg = 'Nazwa jest już zajęta'; return; }
+        const _v = Number(this.val('par-' + _s));
+        if (!(_v >= 1 && _v <= 20 && Number.isInteger(_v))) { this.$store.alert.msg = 'Liczba prac naraz musi być liczbą całkowitą od 1 do 20'; return; }
+        saveContractor(c.name, { name: _n, email: this.val('em-' + _s) || null, phone: this.val('ph-' + _s) || null, max_parallel_jobs: _v, notes: this.val('cn-' + _s) || null });
+        this.reload(); this.openName = _n;
+        this.$store.toast.show(`Wykonawca '${_n}' został zaktualizowany.`);
+      },
+      saveCrewJob(c, j) {
+        const _id = j.job_id + this.slug(c);
+        const _price = fieldNumber(document.getElementById('jp-' + _id));
+        if (_price !== null && _price !== undefined && !(_price > 0)) { this.$store.alert.msg = 'Cena musi być większa od 0'; return; }
+        const _min = fieldNumber(document.getElementById('jmin-' + _id)); const _max = fieldNumber(document.getElementById('jmax-' + _id));
+        const _q = this.val('jq-' + _id);
+        updateCatalogueJob(j.job_id, (job) => {
+          const _crew = job.crews.find((x) => x.contractor === c.name);
+          Object.assign(_crew, { price: _price ? String(_price) : null, speed_min: _min ? String(_min) : null, speed_max: _max ? String(_max) : null, quality: _q ? Number(_q) : null });
+        });
+        this.reload(); this.openName = c.name; this.editJob = null;
+        this.$store.toast.show(`Zapisano: ${j.job}.`);
+      },
+      askRemoveJob(c, j) {
+        this.$store.confirm.ask({ title: 'Usunąć tę pracę?', lines: [`„${j.job}” zniknie z cennika wykonawcy ${c.name}.`], ok: 'Usuń', variant: 'danger',
+          run: () => { updateCatalogueJob(j.job_id, (job) => { job.crews = job.crews.filter((x) => x.contractor !== c.name); }); this.reload(); this.openName = c.name; this.$store.toast.show('Praca usunięta z cennika wykonawcy.'); } });
+      },
+      stagesFor(c) { const _have = new Set(c.jobs.map((j) => j.job_id)); return catalogue().map((s) => ({ ...s, jobs: s.jobs.filter((j) => !_have.has(j.id)) })).filter((s) => s.jobs.length); },
+      addCrewJob(c) {
+        const _id = Number(this.val('aj-' + this.slug(c)));
+        if (!_id) return;
+        updateCatalogueJob(_id, (job) => { job.crews.push({ contractor: c.name, archived: false, max_parallel_jobs: c.max_parallel_jobs, price: null, effective_price: null, speed_min: null, speed_max: null, quality: null }); });
+        this.reload(); this.openName = c.name;
+        this.jobFilter = ''; this.editJob = _id; // od razu pola ceny i tempa nowej pracy
+        this.$nextTick(() => document.getElementById('jp-' + _id + this.slug(c))?.focus());
+        this.$store.toast.show('Praca dodana do cennika wykonawcy. Wpisz cenę i tempo.');
+      },
+      askArchive(c) {
+        this.$store.confirm.ask({ title: `Przenieść wykonawcę '${c.name}' do archiwum?`, lines: ['Zniknie z doboru i z cennika prac. Szkice wycen, w których ma prace, przed wysyłką wymagają ponownego doboru.'], ok: 'Archiwizuj',
+          run: () => { saveContractor(c.name, { archived: true, archived_on: todayISO() }); this.reload(); this.$store.toast.show(`Wykonawca '${c.name}' trafił do archiwum.`); } });
+      },
+      restore(c) { saveContractor(c.name, { archived: false, archived_on: null }); this.reload(); this.$store.toast.show(`Wykonawca '${c.name}' wrócił z archiwum.`); },
+      askDelete(c) {
+        this.$store.confirm.ask({ title: `Usunąć wykonawcę '${c.name}' na stałe?`, lines: ['Wykonawcy z pracami w wycenach lub realizacjach nie da się usunąć.'], ok: 'Usuń', variant: 'danger',
+          run: () => {
+            if (jobsInUseByCrew(c.name)) { this.$store.alert.msg = 'Nie można usunąć, gdyż istnieją zależne od niego prace w wycenach i realizacjach'; return; }
+            saveContractor(c.name, { deleted: true }); this.reload(); this.$store.toast.show(`Wykonawca '${c.name}' został usunięty.`);
+          } });
+      },
+      preview(c) { location.href = link(`screens/price-change.html?scope=contractor&id=${encodeURIComponent(c.name)}&percent=${encodeURIComponent(this.val('cp-' + this.slug(c)))}`); },
+    }));
+  </script>
+</body>
+</html>

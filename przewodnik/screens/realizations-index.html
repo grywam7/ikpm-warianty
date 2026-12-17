@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <link rel="icon" href="data:,">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Realizacje — IKPM</title>
+  <link rel="stylesheet" href="../assets/bootstrap/bootstrap.min.css">
+  <link rel="stylesheet" href="../assets/bootstrap-icons/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="../assets/ikpm-ui.css">
+  <link rel="stylesheet" href="../assets/app.css">
+</head>
+<body data-section="realizations">
+  <main id="main"><div id="app" class="ikpm-content" x-data="page" x-cloak>
+    <div class="ikpm-page-head">
+      <div class="ikpm-page-heading"><h1 class="ikpm-page-title">Realizacje</h1></div>
+    </div>
+    <ul class="ikpm-list work with-more" x-show="list.length">
+      <template x-for="r in list" :key="r.id">
+        <li class="work-row">
+          <div class="work-who"><a class="ikpm-row-title" :href="link('screens/realization-show.html?id=' + r.id)" x-text="r.client.name"></a><span class="ikpm-row-meta" x-text="[r.site_address, pln(r.total_price) + ' netto'].filter(Boolean).join(', ')"></span></div>
+          <div class="work-state"><template x-if="r.status === 'in_progress'"><span class="list-progress"><span x-text="`Zrobione ${prog(r).done} z ${prog(r).all} prac`"></span>
+              <span class="progress" aria-hidden="true"><span class="progress-bar" :style="`width: ${prog(r).pct}%`"></span></span></span></template>
+            <template x-if="r.status !== 'in_progress'"><span x-html="badge('realization', r.status)"></span></template></div>
+          <div class="work-end"><template x-if="active(r)"><strong class="d-block" :class="dueInfo(r).late && 'is-late'" x-text="dueInfo(r).text"></strong></template>
+            <span class="ikpm-row-meta" x-text="active(r) ? dateText(dueInfo(r).date) : (r.status === 'done' ? dateText(r.end_on) : '')"></span></div>
+          <div class="work-cta row-actions">
+            <a class="btn" :class="dueInfo(r).late && active(r) ? 'btn-primary' : (active(r) ? 'btn-outline-primary' : 'btn-outline-secondary')" :href="cta(r).href" :aria-label="cta(r).label + ': ' + r.client.name" x-text="cta(r).label"></a>
+            <div class="dropdown"><button type="button" class="btn btn-outline-secondary ikpm-btn-icon" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" :aria-label="'Więcej: realizacja ' + r.client.name"><i class="bi bi-three-dots" aria-hidden="true"></i></button>
+              <ul class="dropdown-menu dropdown-menu-end">
+                <li><a class="dropdown-item" :href="link('screens/realization-show.html?id=' + r.id)"><i class="bi bi-eye" aria-hidden="true"></i>Szczegóły</a></li>
+                <template x-if="r.quote_id"><li><a class="dropdown-item" :href="link('screens/quote-show.html?id=' + r.quote_id)"><i class="bi bi-file-earmark-text" aria-hidden="true"></i><span x-text="'Wycena #' + r.quote_id"></span></a></li></template>
+                <template x-if="r.status !== 'done'"><li><button type="button" class="dropdown-item text-danger" @click="askDelete(r)"><i class="bi bi-trash" aria-hidden="true"></i>Usuń</button></li></template></ul></div>
+          </div>
+        </li>
+      </template>
+    </ul>
+    <div class="ikpm-empty" x-show="!list.length"><i class="bi bi-cone-striped" aria-hidden="true"></i><p class="ikpm-empty-title">Brak realizacji</p><p>Realizację utworzysz z wyceny, którą przyjął klient.</p><a class="btn btn-primary" :href="link('screens/quotes-index.html')">Lista wycen</a></div>
+  </div></main>
+  <script type="module">
+    import { start, realizations, progress, isActive, dueInfo, saveRealization, link } from '../assets/app.js';
+    // W trakcie: od najbardziej spóźnionej, potem zaplanowane, na końcu zamknięte.
+    const RANK = { in_progress: 0, planned: 1, done: 2, cancelled: 3 };
+    const sorted = () => realizations().sort((a, b) => RANK[a.status] - RANK[b.status] || (dueInfo(a).days ?? 0) - (dueInfo(b).days ?? 0));
+    start(() => ({
+      list: sorted(),
+      prog: (r) => progress(r), active: isActive, dueInfo,
+      cta(r) {
+        const _show = link(`screens/realization-show.html?id=${r.id}`); const _p = progress(r);
+        if (r.status === 'planned') return { label: 'Rozpocznij', href: `${_show}&akcja=rozpocznij` };
+        if (r.status !== 'in_progress') return { label: 'Zobacz', href: _show };
+        return _p.done === _p.all ? { label: 'Zakończ', href: `${_show}&akcja=zakoncz` } : { label: 'Oznacz postęp', href: link(`screens/obchod.html?id=${r.id}&krok=pokoj`) };
+      },
+      askDelete(r) {
+        this.$store.confirm.ask({ title: 'Usunąć realizację wraz z pokojami, pracami i zdjęciami?', lines: ['Tego nie da się cofnąć. Klient straci stronę postępu prac.'], ok: 'Usuń', variant: 'danger',
+          run: () => { r.deleted = true; saveRealization(r); this.list = sorted(); this.$store.toast.show('Realizacja usunięta.'); } });
+      },
+    }));
+  </script>
+</body>
+</html>

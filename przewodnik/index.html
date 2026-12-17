@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <link rel="icon" href="data:,">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Start — IKPM</title>
+  <link rel="stylesheet" href="assets/bootstrap/bootstrap.min.css">
+  <link rel="stylesheet" href="assets/bootstrap-icons/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="assets/ikpm-ui.css">
+  <link rel="stylesheet" href="assets/app.css">
+</head>
+<body data-section="start">
+  <main id="main"><div id="app" class="ikpm-content" x-data="page" x-cloak>
+    <div class="ikpm-page-head">
+      <div class="ikpm-page-heading"><h1 class="ikpm-page-title">Start</h1><p class="ikpm-page-meta mb-0" x-text="summary"></p></div>
+      <div class="ikpm-page-actions only-phone"><a class="btn btn-primary btn-lg" :href="link('screens/quotes-new.html')"><i class="bi bi-plus-lg" aria-hidden="true"></i>Nowa wycena</a></div>
+    </div>
+    <!-- spóźnione na całą szerokość, potem dwie kolumny; w każdej grupie najpilniejsze na górze -->
+    <section class="duo-late" x-show="late.length">
+      <h2 class="duo-title is-late">Spóźnione</h2>
+      <ul class="ikpm-list duo-list">
+        <template x-for="row in late" :key="row.key">
+            <li class="duo-row">
+              <div class="duo-main"><a class="ikpm-row-title" :href="row.href" x-text="row.title + (row.number ? ' ' + row.number : '')"></a>
+                <span class="ikpm-row-meta" x-show="row.place" x-text="row.place"></span></div>
+              <div class="duo-end"><strong :class="row.late && 'is-late'"><i class="bi bi-exclamation-triangle-fill" aria-hidden="true" x-show="row.late"></i><span x-text="row.end"></span></strong><span class="ikpm-row-meta" x-text="row.endMeta"></span></div>
+              <div class="duo-state"><span :class="row.quoted && 'work-quote'" x-text="row.state"></span><span class="work-note" x-show="row.note" x-text="row.note"></span>
+                <template x-if="row.pct !== null && row.pct !== undefined"><span class="progress" aria-hidden="true"><span class="progress-bar" :style="`width: ${row.pct}%`"></span></span></template></div>
+              <a class="btn work-cta" :class="row.late ? 'btn-primary' : 'btn-outline-primary'" :href="row.cta.href" :aria-label="row.cta.label + ': ' + row.title" x-text="row.cta.label"></a>
+            </li>
+        </template>
+      </ul>
+    </section>
+    <div class="duo">
+      <template x-for="col in columns" :key="col.title">
+        <section class="duo-col">
+          <h2 class="duo-title" x-text="col.title"></h2>
+          <template x-for="g in col.groups" :key="g.title || col.title">
+            <div class="duo-group" x-show="g.rows.length">
+              <h3 class="work-title" x-show="g.title"><span x-text="g.title"></span> <span class="work-count" x-text="g.rows.length"></span></h3>
+              <ul class="ikpm-list duo-list">
+                <template x-for="row in g.rows" :key="row.key">
+            <li class="duo-row">
+              <div class="duo-main"><a class="ikpm-row-title" :href="row.href" x-text="row.title + (row.number ? ' ' + row.number : '')"></a>
+                <span class="ikpm-row-meta" x-show="row.place" x-text="row.place"></span></div>
+              <div class="duo-end"><strong :class="row.late && 'is-late'"><i class="bi bi-exclamation-triangle-fill" aria-hidden="true" x-show="row.late"></i><span x-text="row.end"></span></strong><span class="ikpm-row-meta" x-text="row.endMeta"></span></div>
+              <div class="duo-state"><span :class="row.quoted && 'work-quote'" x-text="row.state"></span><span class="work-note" x-show="row.note" x-text="row.note"></span>
+                <template x-if="row.pct !== null && row.pct !== undefined"><span class="progress" aria-hidden="true"><span class="progress-bar" :style="`width: ${row.pct}%`"></span></span></template></div>
+              <a class="btn work-cta" :class="row.late ? 'btn-primary' : 'btn-outline-primary'" :href="row.cta.href" :aria-label="row.cta.label + ': ' + row.title" x-text="row.cta.label"></a>
+            </li>
+                </template>
+              </ul>
+            </div>
+          </template>
+          <p class="ikpm-muted" x-show="col.groups.every((g) => !g.rows.length)" x-text="col.empty"></p>
+        </section>
+      </template>
+    </div>
+  </div></main>
+  <script type="module">
+    import { start, plural } from './assets/app.js';
+    import { startRows } from './assets/start.js';
+    const _rows = startRows();
+    const _late = _rows.late.length; const _comments = _rows.comments.length;
+    start(() => ({
+      summary: [
+        _late ? `${_late} ${plural(_late, 'realizacja jest spóźniona', 'realizacje są spóźnione', 'realizacji jest spóźnionych')}` : 'Wszystkie realizacje są w terminie',
+        _comments ? `${_comments} ${plural(_comments, 'klient czeka', 'klientów czeka', 'klientów czeka')} na zmiany w wycenie` : '',
+      ].filter(Boolean).join(', ') + '.',
+      late: _rows.late,
+      columns: [
+        { title: 'Wyceny', empty: 'Żadna wycena nie czeka na Twój ruch.', groups: [
+          { title: 'Klient prosi o zmiany', rows: _rows.comments }, { title: 'Przyjęte oferty', rows: _rows.accepted },
+          { title: 'Do dokończenia', rows: _rows.drafts }, { title: 'Czekają na odpowiedź klienta', rows: _rows.sent }] },
+        { title: 'Realizacje', empty: 'Brak innych realizacji. Nową utworzysz z przyjętej oferty.', groups: [
+          { title: 'W trakcie', rows: _rows.onTime.filter((r) => !r.planned) }, { title: 'Planowane', rows: _rows.onTime.filter((r) => r.planned) }] },
+      ],
+    }));
+  </script>
+</body>
+</html>

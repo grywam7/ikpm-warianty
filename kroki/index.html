@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <link rel="icon" href="data:,">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Start — IKPM</title>
+  <link rel="stylesheet" href="assets/bootstrap/bootstrap.min.css">
+  <link rel="stylesheet" href="assets/bootstrap-icons/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="assets/ikpm-ui.css">
+  <link rel="stylesheet" href="assets/app.css">
+</head>
+<body data-section="start">
+  <main id="main"><div id="app" class="ikpm-content" x-data="page" x-cloak>
+    <div class="ikpm-page-head">
+      <div class="ikpm-page-heading"><h1 class="ikpm-page-title">Do zrobienia</h1></div>
+      <div class="ikpm-page-actions only-phone"><a class="btn btn-primary btn-lg" :href="link('screens/quotes-new.html')"><i class="bi bi-plus-lg" aria-hidden="true"></i>Nowa wycena</a></div>
+    </div>
+    <!-- jedna lista według pilności: to samo miejsce na stan, termin albo kwotę i przycisk w każdym wierszu -->
+    <template x-for="g in groups" :key="g.title">
+      <section class="work-group">
+        <h2 class="work-title" :class="g.late && 'is-late'"><i class="bi bi-exclamation-triangle-fill" aria-hidden="true" x-show="g.late"></i><span x-text="g.title"></span> <span class="work-count" x-text="g.rows.length"></span></h2>
+        <ul class="ikpm-list work">
+          <template x-for="row in g.rows" :key="row.key">
+            <li class="work-row">
+              <div class="work-who"><a class="ikpm-row-title" :href="row.href" x-text="row.title"></a><span class="ikpm-row-meta" x-text="[row.type + (row.number ? ' ' + row.number : ''), row.place].filter(Boolean).join(', ')"></span></div>
+              <div class="work-state"><span :class="row.quoted && 'work-quote'" x-text="row.state"></span><span class="work-note" x-show="row.note" x-text="row.note"></span></div>
+              <div class="work-end"><strong :class="row.late && 'is-late'" x-text="row.end"></strong><span class="ikpm-row-meta" x-text="row.endMeta"></span></div>
+              <a class="btn work-cta" :class="g.primary ? 'btn-primary' : 'btn-outline-primary'" :href="row.cta.href" :aria-label="row.cta.label + ': ' + row.title" x-text="row.cta.label"></a>
+            </li>
+          </template>
+        </ul>
+      </section>
+    </template>
+    <div class="ikpm-empty" x-show="!groups.length"><i class="bi bi-check2-circle" aria-hidden="true"></i><p class="ikpm-empty-title">Wszystko zrobione</p><p>Nowa wycena pojawi się tutaj, gdy ją zaczniesz.</p><a class="btn btn-primary" :href="link('screens/quotes-new.html')">Nowa wycena</a></div>
+  </div></main>
+  <script type="module">
+    import { start } from './assets/app.js';
+    import { startRows } from './assets/start.js';
+    const _rows = startRows();
+    start(() => ({
+      groups: [
+        { title: 'Spóźnione', rows: _rows.late, late: true },
+        { title: 'Klient prosi o zmiany', rows: _rows.comments },
+        { title: 'Przyjęte oferty', rows: _rows.accepted },
+        { title: 'Realizacje w terminie', rows: _rows.onTime },
+        { title: 'Wyceny do dokończenia', rows: _rows.drafts },
+        { title: 'Czekają na odpowiedź klienta', rows: _rows.sent },
+      ].filter((g) => g.rows.length).map((g, i) => ({ ...g, primary: i === 0 })), // wypełniony przycisk tylko w najpilniejszej grupie
+    }));
+  </script>
+</body>
+</html>

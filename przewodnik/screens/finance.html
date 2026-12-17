@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <link rel="icon" href="data:,">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Finanse — IKPM</title>
+  <link rel="stylesheet" href="../assets/bootstrap/bootstrap.min.css">
+  <link rel="stylesheet" href="../assets/bootstrap-icons/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="../assets/ikpm-ui.css">
+  <link rel="stylesheet" href="../assets/app.css">
+</head>
+<body data-section="finance">
+  <main id="main"><div id="app" class="ikpm-content" x-data="page" x-cloak>
+    <div class="ikpm-page-head"><div class="ikpm-page-heading"><h1 class="ikpm-page-title">Finanse</h1></div></div>
+    <div class="alert alert-secondary d-flex gap-2 ikpm-measure"><i class="bi bi-info-circle" aria-hidden="true"></i><span>Raporty Finanse nie są częścią tego prototypu. W aplikacji są tu: wynik, koszty, realizacje, wyceny i wykonawcy.</span></div>
+    <p>Raporty dla księgowości (tylko odczyt, okres „Od” – „Do”, „Pokaż”, „CSV”, kwoty netto):</p>
+    <ul class="ikpm-list" style="max-width: 36rem">
+      <template x-for="r in reports" :key="r"><li class="ikpm-row"><i class="bi bi-graph-up text-secondary" aria-hidden="true"></i><span x-text="r"></span></li></template>
+    </ul>
+  </div></main>
+  <script type="module">
+    import { start } from '../assets/app.js';
+    start(() => ({ reports: ['Wynik', 'Koszty', 'Realizacje', 'Oferty', 'Wykonawcy'] }));
+  </script>
+</body>
+</html>
